@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Hồ sơ cá nhân</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-soft: #eef2ff;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --danger: #ef4444;
+            --success: #10b981;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            font-family: 'Inter', sans-serif;
+            padding: 32px;
+        }
+
+        /* ===== Layout ===== */
+        .profile-layout {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 24px;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 18px;
+            border: 1px solid var(--border);
+            box-shadow: 0 10px 25px rgba(0,0,0,.04);
+        }
+
+        /* ===== Left column ===== */
+        .profile-sidebar {
+            padding: 28px;
+            text-align: center;
+        }
+
+        .avatar {
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 12px;
+            border-radius: 28px;
+            object-fit: cover;
+            border: 4px solid #fff;
+            box-shadow: 0 8px 20px rgba(0,0,0,.1);
+        }
+
+        .name {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .email {
+            font-size: .9rem;
+            color: var(--muted);
+            margin-bottom: 20px;
+        }
+
+        .sidebar-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 12px;
+            border-radius: 10px;
+            font-size: .95rem;
+            font-weight: 600;
+            text-decoration: none;
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover { background: #4338ca; }
+
+        .btn-soft { background: var(--primary-soft); color: var(--primary); }
+        .btn-soft:hover { background: #e0e7ff; }
+
+        .btn-danger { background: #fee2e2; color: var(--danger); }
+        .btn-danger:hover { background: #fecaca; }
+
+        /* ===== Right column ===== */
+        .profile-content {
+            padding: 28px;
+        }
+
+        .content-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+
+        .info-item {
+            display: flex;
+            gap: 12px;
+            padding: 16px;
+            background: #f8fafc;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+        }
+
+        .info-item i {
+            color: var(--primary);
+            font-size: 1.1rem;
+            width: 20px;
+            text-align: center;
+        }
+
+        .info-item label {
+            font-size: .7rem;
+            color: var(--muted);
+            text-transform: uppercase;
+        }
+
+        .info-item span {
+            font-size: .95rem;
+            font-weight: 600;
+        }
+
+        /* ===== Toast ===== */
+        .toast {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            background: #0f172a;
+            color: #fff;
+            padding: 14px 20px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: .3s;
+            z-index: 999;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .toast.success i { color: var(--success); }
+        .toast.error i { color: var(--danger); }
+
+        /* Modal / Popup styles */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15,23,42,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 220ms cubic-bezier(.2,.8,.2,1);
+            pointer-events: none;
+            z-index: 1000;
+            padding: 20px;
+        }
+        .modal-overlay.show { display: flex; opacity: 1; pointer-events: auto; }
+
+        .modal-card {
+            width: 100%;
+            max-width: 700px;
+            background: var(--card);
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 20px 50px rgba(2,6,23,0.2);
+            border: 1px solid var(--border);
+            transform: translateY(12px) scale(.98);
+            opacity: 0;
+            transition: transform 260ms cubic-bezier(.2,.8,.2,1), opacity 200ms ease;
+        }
+
+        /* when overlay has class open, animate modal in */
+        .modal-overlay.open .modal-card {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .modal-title { font-weight: 700; font-size: 1.1rem; }
+        .modal-close {
+            background: transparent;
+            border: none;
+            font-size: 1.1rem;
+            cursor: pointer;
+            color: var(--muted);
+        }
+
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .form-field { margin-bottom: 10px; }
+        .input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+
+        @media (max-width: 600px) {
+            .form-row { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 900px) {
+            .profile-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="toast success" th:if="${loginSuccess}" id="toast">
+    <i class="fas fa-check-circle"></i> Đăng nhập thành công
+</div>
+<div class="toast success" th:if="${changeSuccess}" id="toast">
+    <i class="fas fa-check-circle"></i> Đổi mật khẩu thành công
+</div>
+<div class="toast success" th:if="${updateSuccess}" id="toast">
+    <i class="fas fa-check-circle"></i> Cập nhật thông tin thành công
+</div>
+
+<div class="toast error" th:if="${changeError}" id="toast">
+    <i class="fas fa-circle-exclamation"></i>
+    <span th:text="${changeError}"></span>
+</div>
+
+<div class="profile-layout">
+
+    <!-- LEFT -->
+    <div class="card profile-sidebar">
+        <img th:src="${avatar != null ? avatar : 'https://api.dicebear.com/7.x/avataaars/svg?seed=user'}" class="avatar">
+        <div class="name" th:text="${name}">Nguyễn Văn A</div>
+        <div class="email" th:text="${email}">email@gmail.com</div>
+
+        <div class="sidebar-actions">
+            <button type="button" id="openEditBtn" class="btn btn-primary">
+                <i class="fas fa-user-edit"></i> Cập nhật hồ sơ
+            </button>
+         <a th:href="@{/change-password}" class="btn btn-soft">
+    <i class="fas fa-key"></i> Đổi mật khẩu
+</a>
+
+
+            <form action="/logout" method="post">
+                <button class="btn btn-danger" type="submit">
+                    <i class="fas fa-sign-out-alt"></i> Đăng xuất
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="card profile-content">
+        <div class="content-title">Thông tin cá nhân</div>
+
+        <div class="info-grid">
+            <div class="info-item">
+                <i class="fas fa-envelope"></i>
+                <div>
+                    <label>Email</label>
+                    <span th:text="${email}"></span>
+                </div>
+            </div>
+
+            <div class="info-item">
+                <i class="fas fa-phone"></i>
+                <div>
+                    <label>Điện thoại</label>
+                    <span th:text="${phone != null ? phone : 'Chưa cập nhật'}"></span>
+                </div>
+            </div>
+
+            <div class="info-item">
+                <i class="fas fa-map-marker-alt"></i>
+                <div>
+                    <label>Địa chỉ</label>
+                    <span th:text="${address != null ? address : 'Chưa cập nhật'}"></span>
+                </div>
+            </div>
+
+            <div class="info-item">
+                <i class="fas fa-cake-candles"></i>
+                <div>
+                    <label>Ngày sinh</label>
+                    <span th:text="${birthdate != null ? birthdate : '--/--/----'}"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="modal-overlay" id="editModal" role="dialog" aria-hidden="true">
+    <div class="modal-card" role="document">
+        <div class="modal-header">
+            <div class="modal-title">Cập nhật hồ sơ</div>
+            <button class="modal-close" id="closeEditBtn" aria-label="Đóng">&times;</button>
+        </div>
+
+        <form th:action="@{/update-profile}" method="post">
+            <div class="form-row">
+                <div>
+                    <div class="form-field">
+                        <label>Tên</label>
+                        <input class="input" type="text" name="name" th:value="${name}" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Email</label>
+                        <input class="input" type="email" name="email" th:value="${email}" required />
+                    </div>
+                </div>
+                <div>
+                    <div class="form-field">
+                        <label>Điện thoại</label>
+                        <input class="input" type="text" name="phone" th:value="${phone}" />
+                    </div>
+                    <div class="form-field">
+                        <label>Ngày sinh</label>
+                        <input class="input" type="date" name="birthdate" th:value="${birthdate}" placeholder="dd/mm/yyyy" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-field">
+                <label>Địa chỉ</label>
+                <input class="input" type="text" name="address" th:value="${address}" />
+            </div>
+
+            <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+                <button type="button" class="btn btn-soft" id="cancelEditBtn">Hủy</button>
+                <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Change password modal (inline form) -->
+<div class="modal-overlay" id="changeModal" role="dialog" aria-hidden="true">
+    <div class="modal-card" role="document">
+        <div class="modal-header">
+            <div class="modal-title">Đổi mật khẩu</div>
+            <button class="modal-close" id="closeChangeBtn" aria-label="Đóng">&times;</button>
+        </div>
+
+        <div style="padding:6px 0 12px;">
+            <div id="changeErrorBox" class="toast error" style="position:static; display:none; background:#fee2e2; color:var(--danger); box-shadow:none; margin-bottom:8px; padding:10px; border-radius:8px;">
+                <span id="changeErrorText"></span>
+            </div>
+        </div>
+
+        <form id="changeForm" th:action="@{/change-password}" method="post" novalidate>
+            <div class="form-field">
+                <label>Mật khẩu cũ</label>
+                <input class="input" type="password" name="oldPassword" required />
+            </div>
+            <div class="form-field">
+                <label>Mật khẩu mới</label>
+                <input class="input" id="newPassword" type="password" name="newPassword" required />
+            </div>
+            <div class="form-field">
+                <label>Xác nhận mật khẩu mới</label>
+                <input class="input" id="confirmPassword" type="password" name="confirmPassword" required />
+            </div>
+
+            <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+                <button type="button" class="btn btn-soft" id="cancelChangeBtn">Hủy</button>
+                <button type="submit" class="btn btn-primary">Đổi mật khẩu</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // ===== Toast =====
+    const toast = document.getElementById('toast');
+    if (toast) {
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    // ===== Edit profile modal =====
+    (function () {
+        const openBtn = document.getElementById('openEditBtn');
+        const modal = document.getElementById('editModal');
+        const closeBtn = document.getElementById('closeEditBtn');
+        const cancelBtn = document.getElementById('cancelEditBtn');
+
+        function openModal() {
+            modal.classList.add('show');
+            modal.setAttribute('aria-hidden', 'false');
+            requestAnimationFrame(() =>
+                requestAnimationFrame(() => modal.classList.add('open'))
+            );
+        }
+
+        function closeModal() {
+            modal.classList.remove('open');
+            modal.setAttribute('aria-hidden', 'true');
+            setTimeout(() => modal.classList.remove('show'), 300);
+        }
+
+        if (openBtn) openBtn.addEventListener('click', openModal);
+        if (closeBtn) closeBtn.addEventListener('click', closeModal);
+        if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+        if (modal)
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeModal();
+            });
+    })();
+
+    // ===== Change password modal =====
+    (function () {
+        const openChangeBtn = document.getElementById('openChangeBtn');
+        const changeModal = document.getElementById('changeModal');
+        const closeChangeBtn = document.getElementById('closeChangeBtn');
+        const cancelChangeBtn = document.getElementById('cancelChangeBtn');
+        const changeForm = document.getElementById('changeForm');
+        const changeErrorBox = document.getElementById('changeErrorBox');
+        const changeErrorText = document.getElementById('changeErrorText');
+
+        function showChangeError(msg) {
+            changeErrorText.textContent = msg;
+            changeErrorBox.style.display = 'block';
+        }
+
+        function hideChangeError() {
+            changeErrorBox.style.display = 'none';
+            changeErrorText.textContent = '';
+        }
+
+        function openChangeModal() {
+            hideChangeError();
+            changeModal.classList.add('show');
+            changeModal.setAttribute('aria-hidden', 'false');
+            requestAnimationFrame(() =>
+                requestAnimationFrame(() => changeModal.classList.add('open'))
+            );
+        }
+
+        function closeChangeModal() {
+            changeModal.classList.remove('open');
+            changeModal.setAttribute('aria-hidden', 'true');
+            setTimeout(() => {
+                changeModal.classList.remove('show');
+                hideChangeError();
+                changeForm.reset();
+            }, 300);
+        }
+
+        if (openChangeBtn) openChangeBtn.addEventListener('click', openChangeModal);
+        if (closeChangeBtn) closeChangeBtn.addEventListener('click', closeChangeModal);
+        if (cancelChangeBtn) cancelChangeBtn.addEventListener('click', closeChangeModal);
+        if (changeModal)
+            changeModal.addEventListener('click', (e) => {
+                if (e.target === changeModal) closeChangeModal();
+            });
+
+        if (changeForm) {
+            changeForm.addEventListener('submit', function (e) {
+                hideChangeError();
+                const newPass = document.getElementById('newPassword').value;
+                const conf = document.getElementById('confirmPassword').value;
+
+                if (newPass.length < 6) {
+                    e.preventDefault();
+                    showChangeError('Mật khẩu mới phải có ít nhất 6 ký tự');
+                    return;
+                }
+
+                if (newPass !== conf) {
+                    e.preventDefault();
+                    showChangeError('Mật khẩu mới và xác nhận không khớp');
+                }
+            });
+        }
+    })();
+</script>
+
+</script>
+
+</body>
+</html>
