@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xác thực hai yếu tố</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-color: #f3f4f6;
+            --text-main: #111827;
+            --text-sub: #6b7280;
+            --card-bg: #ffffff;
+            --error-color: #ef4444;
+            --success-color: #10b981;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-main);
+        }
+
+        .otp-card {
+            width: 100%;
+            max-width: 400px;
+            padding: 2.5rem;
+            background: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+
+        h3 {
+            margin-top: 0;
+            margin-bottom: 0.5rem;
+            font-size: 1.5rem;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--text-sub);
+            font-size: 0.875rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .email-display {
+            text-align: center;
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 1.5rem;
+            padding: 0.75rem;
+            background: #eef2ff;
+            border-radius: 8px;
+        }
+
+        .error-alert {
+            color: var(--error-color);
+            background-color: #fef2f2;
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            margin-bottom: 1rem;
+            border: 1px solid #fecaca;
+            text-align: center;
+        }
+
+        .success-alert {
+            color: var(--success-color);
+            background-color: #f0fdf4;
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            margin-bottom: 1rem;
+            border: 1px solid #bbf7d0;
+            text-align: center;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-sub);
+            margin-bottom: 0.5rem;
+        }
+
+        .otp-input {
+            width: 100%;
+            padding: 1rem;
+            box-sizing: border-box;
+            border: 2px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 1.5rem;
+            text-align: center;
+            letter-spacing: 0.5rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        .otp-input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        .otp-input::placeholder {
+            letter-spacing: 0;
+            font-size: 0.875rem;
+            font-weight: 400;
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 0.875rem;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-secondary {
+            width: 100%;
+            padding: 0.875rem;
+            background-color: transparent;
+            color: var(--primary-color);
+            border: 2px solid var(--primary-color);
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 0.75rem;
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .resend-info {
+            text-align: center;
+            margin-top: 1rem;
+            font-size: 0.875rem;
+            color: var(--text-sub);
+        }
+
+        .resend-link {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .resend-link:hover {
+            text-decoration: underline;
+        }
+
+        .footer-text {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 0.875rem;
+            color: var(--text-sub);
+        }
+
+        .footer-text a {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .footer-text a:hover {
+            text-decoration: underline;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: var(--success-color);
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            transform: translateX(120%);
+            transition: transform 0.3s ease-in-out;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body>
+
+<div class="toast" id="toast" th:if="${message}">
+    <span th:text="${message}"></span>
+</div>
+
+<div class="otp-card">
+    <h3>Xác thực hai yếu tố</h3>
+    <p class="subtitle">Vui lòng nhập mã OTP đã được gửi đến email của bạn</p>
+
+    <div class="email-display" th:text="${email}">user@example.com</div>
+
+    <div class="error-alert" th:if="${error}" th:text="${error}"></div>
+    <div class="success-alert" th:if="${message}" th:text="${message}"></div>
+
+    <form th:action="@{/verify-otp}" method="post">
+        <div class="form-group">
+            <label class="form-label">Mã OTP (6 chữ số)</label>
+            <input 
+                type="text" 
+                name="otpCode" 
+                class="otp-input" 
+                placeholder="000000" 
+                maxlength="6"
+                pattern="[0-9]{6}"
+                required 
+                autocomplete="off"
+                autofocus
+            />
+        </div>
+
+        <button type="submit" class="btn-primary">Xác thực</button>
+    </form>
+
+    <form th:action="@{/resend-otp}" method="post" style="margin-top: 0.75rem;">
+        <button type="submit" class="btn-secondary">Gửi lại mã OTP</button>
+    </form>
+
+    <div class="resend-info">
+        Mã OTP có hiệu lực trong <strong>5 phút</strong>
+    </div>
+
+    <div class="footer-text">
+        <a th:href="@{/login}">← Quay lại đăng nhập</a>
+    </div>
+</div>
+
+<script>
+    // Auto-focus và chỉ cho phép nhập số
+    document.addEventListener('DOMContentLoaded', function() {
+        const otpInput = document.querySelector('.otp-input');
+        
+        if (otpInput) {
+            otpInput.addEventListener('input', function(e) {
+                // Chỉ cho phép số
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+
+            // Auto-submit khi nhập đủ 6 số
+            otpInput.addEventListener('input', function(e) {
+                if (this.value.length === 6) {
+                    // Có thể tự động submit hoặc chỉ focus vào button
+                    const submitBtn = document.querySelector('.btn-primary');
+                    if (submitBtn) {
+                        submitBtn.focus();
+                    }
+                }
+            });
+        }
+
+        // Toast notification
+        const toast = document.getElementById('toast');
+        if (toast) {
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 5000);
+        }
+    });
+</script>
+
+</body>
+</html>

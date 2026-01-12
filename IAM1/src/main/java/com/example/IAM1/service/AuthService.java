@@ -1,7 +1,9 @@
 package com.example.IAM1.service;
 
 import com.example.IAM1.entity.User;
+import com.example.IAM1.entity.Activity;
 import com.example.IAM1.respository.UserRepository;
+import com.example.IAM1.respository.ActivityRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -18,26 +20,31 @@ import io.jsonwebtoken.Claims;
 import java.util.Date;
 import java.security.Key;
 import java.util.List;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 @Service
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final ActivityRepository activityRepository;
     private final BCryptPasswordEncoder passwordEncoder =
             new BCryptPasswordEncoder();
     private final Map<String, String> resetCodes = new ConcurrentHashMap<>();
     private final Map<String, Long> resetExpiry = new ConcurrentHashMap<>();
     private final long RESET_TTL_MS = 10 * 60 * 1000L;
     private final SecureRandom random = new SecureRandom();
+    private final int ACTIVITY_MAX = 50;
 
     @Autowired(required = false)
     private JavaMailSender mailSender;
 
-    public AuthService(UserRepository userRepository) {
+    public AuthService(UserRepository userRepository, ActivityRepository activityRepository) {
         this.userRepository = userRepository;
+        this.activityRepository = activityRepository;
     }
 
     public boolean register(String email, String password) {
@@ -133,9 +140,6 @@ public class AuthService {
     private final Map<String, Long> refreshTokenExpiry = new ConcurrentHashMap<>();
     private final Map<String, String> refreshTokenToEmail = new ConcurrentHashMap<>();
 
-    private final Map<String, List<String>> userActivities = new ConcurrentHashMap<>();
-    private final int ACTIVITY_MAX = 50;
-
     public String generateAccessToken(String email) {
         long now = System.currentTimeMillis();
         return Jwts.builder()
@@ -222,21 +226,36 @@ public class AuthService {
 
     public void logActivity(String email, String action) {
         if (email == null) return;
-        String entry = new Date() + " - " + action;
-        userActivities.computeIfAbsent(email, k -> new CopyOnWriteArrayList<>()).add(entry);
-
-        List<String> list = userActivities.get(email);
-        if (list.size() > ACTIVITY_MAX) {
-            while (list.size() > ACTIVITY_MAX) {
-                if (!list.isEmpty()) list.remove(0);
+        
+        // Lưu vào database
+        Activity activity = new Activity(email, action);
+        activityRepository.save(activity);
+        
+        // Log ra console để debug
+        String entry = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) + " - " + action;
+        System.out.println("[AuthService][Activity] " + email + " -> " + entry);
+        
+        // Giữ chỉ 50 activities mới nhất cho mỗi user (cleanup - chỉ khi cần)
+        // Chỉ cleanup khi số lượng vượt quá ngưỡng để tránh query không cần thiết
+        long count = activityRepository.countByEmail(email);
+        if (count > ACTIVITY_MAX + 10) { // Chỉ cleanup khi vượt quá nhiều để tối ưu performance
+            List<Activity> allActivities = activityRepository.findByEmailOrderByTimestampDesc(email);
+            if (allActivities.size() > ACTIVITY_MAX) {
+                List<Activity> toDelete = allActivities.subList(ACTIVITY_MAX, allActivities.size());
+                activityRepository.deleteAll(toDelete);
             }
         }
-        System.out.println("[AuthService][Activity] " + email + " -> " + entry);
     }
+    
     public List<String> getUserActivities(String email) {
-        List<String> list = userActivities.getOrDefault(email, Collections.emptyList());
-        List<String> copy = new ArrayList<>(list);
-        Collections.reverse(copy);
-        return copy;
+        // Query từ database, lấy tối đa ACTIVITY_MAX activities mới nhất (tối ưu với Pageable)
+        Pageable pageable = PageRequest.of(0, ACTIVITY_MAX);
+        List<Activity> activities = activityRepository.findByEmailOrderByTimestampDesc(email, pageable);
+        
+        // Convert Activity entities thành String format: "timestamp - action"
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        return activities.stream()
+                .map(activity -> activity.getTimestamp().format(formatter) + " - " + activity.getAction())
+                .collect(Collectors.toList());
     }
 }

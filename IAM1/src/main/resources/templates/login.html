@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đăng nhập</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
         :root {
             --primary-color: #4f46e5;
@@ -53,6 +54,18 @@
             font-size: 0.875rem;
             margin-bottom: 1rem;
             border: 1px solid #fecaca;
+            text-align: center;
+        }
+
+        /* Thông báo thành công */
+        .success-alert {
+            color: #10b981;
+            background-color: #f0fdf4;
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            margin-bottom: 1rem;
+            border: 1px solid #bbf7d0;
             text-align: center;
         }
 
@@ -152,6 +165,18 @@
         .toast.show {
             transform: translateX(0);
         }
+
+        .toast.success {
+            background-color: #10b981;
+        }
+
+        .toast.success i {
+            margin-right: 8px;
+        }
+
+        .success-alert i {
+            margin-right: 8px;
+        }
     </style>
 </head>
 <body>
@@ -159,12 +184,15 @@
 <div class="toast" id="toast" th:if="${logoutSuccess}">
     Đăng xuất thành công!
 </div>
+<div class="toast success" id="registerToast" th:if="${registerSuccess}">
+    <i class="fas fa-check-circle"></i> <span th:text="${registerMessage != null ? registerMessage : 'Đăng ký thành công!'}"></span>
+</div>
 
 <div class="login-card">
-    <h3>Chào mừng trở lại</h3>
+    <h3>Đăng nhập</h3>
 
     <div class="error-alert" th:if="${error}" th:text="${error}"></div>
-
+  
     <form th:action="@{/login}" method="post">
         <div class="form-group">
             <label class="form-label">Email</label>
@@ -196,6 +224,14 @@
             setTimeout(() => {
                 toast.classList.remove('show');
             }, 3000);
+        }
+
+        const registerToast = document.getElementById('registerToast');
+        if (registerToast) {
+            registerToast.classList.add('show');
+            setTimeout(() => {
+                registerToast.classList.remove('show');
+            }, 5000); // Hiển thị 5 giây vì là thông báo quan trọng
         }
     };
 </script>

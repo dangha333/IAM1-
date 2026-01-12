@@ -142,6 +142,59 @@
             font-weight: 600;
         }
 
+        /* ===== Activities Section ===== */
+        .activities-section {
+            margin-top: 24px;
+        }
+
+        .activities-list {
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 8px;
+        }
+
+        .activity-item {
+            padding: 12px 16px;
+            margin-bottom: 8px;
+            background: #f8fafc;
+            border-radius: 10px;
+            border-left: 3px solid var(--primary);
+            font-size: .9rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .activity-item i {
+            color: var(--primary);
+            font-size: 1rem;
+            width: 20px;
+        }
+
+        .activity-item.empty {
+            border-left-color: var(--muted);
+            color: var(--muted);
+            font-style: italic;
+        }
+
+        .activities-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .activities-list::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 3px;
+        }
+
+        .activities-list::-webkit-scrollbar-thumb {
+            background: var(--muted);
+            border-radius: 3px;
+        }
+
+        .activities-list::-webkit-scrollbar-thumb:hover {
+            background: var(--primary);
+        }
+
         /* ===== Toast ===== */
         .toast {
             position: fixed;
@@ -222,6 +275,44 @@
         .form-field { margin-bottom: 10px; }
         .input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
 
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .profile-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .profile-sidebar {
+                text-align: center;
+            }
+
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .activities-list {
+                max-height: 300px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .btn {
+                font-size: 0.85rem;
+                padding: 10px;
+            }
+
+            .content-title {
+                font-size: 1rem;
+            }
+
+            .info-item span {
+                font-size: 0.85rem;
+            }
+
+            .activity-item {
+                font-size: 0.8rem;
+            }
+        }
+
         @media (max-width: 600px) {
             .form-row { grid-template-columns: 1fr; }
         }
@@ -244,6 +335,9 @@
 <div class="toast success" th:if="${updateSuccess}" id="toast">
     <i class="fas fa-check-circle"></i> Cập nhật thông tin thành công
 </div>
+<div class="toast success" th:if="${message}" id="toast">
+    <i class="fas fa-check-circle"></i> <span th:text="${message}"></span>
+</div>
 
 <div class="toast error" th:if="${changeError}" id="toast">
     <i class="fas fa-circle-exclamation"></i>
@@ -261,6 +355,9 @@
         <div class="sidebar-actions">
             <button type="button" id="openEditBtn" class="btn btn-primary">
                 <i class="fas fa-user-edit"></i> Cập nhật hồ sơ
+            </button>
+            <button type="button" id="openAvatarBtn" class="btn btn-soft">
+                <i class="fas fa-camera"></i> Đổi ảnh đại diện
             </button>
          <a th:href="@{/change-password}" class="btn btn-soft">
     <i class="fas fa-key"></i> Đổi mật khẩu
@@ -312,6 +409,25 @@
                 </div>
             </div>
         </div>
+
+        <!-- Activities Section -->
+        <div class="activities-section">
+            <div class="content-title">
+                <i class="fas fa-history"></i> Hoạt động gần đây
+            </div>
+            <div class="activities-list">
+                <div th:if="${activities != null && !activities.isEmpty()}">
+                    <div class="activity-item" th:each="activity : ${activities}">
+                        <i class="fas fa-circle" style="font-size: 6px;"></i>
+                        <span th:text="${activity}"></span>
+                    </div>
+                </div>
+                <div th:if="${activities == null || activities.isEmpty()}" class="activity-item empty">
+                    <i class="fas fa-info-circle"></i>
+                    <span>Chưa có hoạt động nào</span>
+                </div>
+            </div>
+        </div>
     </div>
 
 </div>
@@ -355,6 +471,50 @@
             <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
                 <button type="button" class="btn btn-soft" id="cancelEditBtn">Hủy</button>
                 <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Avatar upload modal -->
+<div class="modal-overlay" id="avatarModal" role="dialog" aria-hidden="true">
+    <div class="modal-card" role="document">
+        <div class="modal-header">
+            <div class="modal-title">Đổi ảnh đại diện</div>
+            <button class="modal-close" id="closeAvatarBtn" aria-label="Đóng">&times;</button>
+        </div>
+
+        <div style="padding:6px 0 12px;">
+            <div id="avatarErrorBox" class="toast error" style="position:static; display:none; background:#fee2e2; color:var(--danger); box-shadow:none; margin-bottom:8px; padding:10px; border-radius:8px;">
+                <span id="avatarErrorText"></span>
+            </div>
+        </div>
+
+        <form id="avatarForm" th:action="@{/upload-avatar}" method="post" enctype="multipart/form-data" novalidate>
+            <div class="form-field">
+                <label>Chọn ảnh đại diện</label>
+                <div class="file-input-wrapper">
+                    <input 
+                        type="file" 
+                        name="avatar" 
+                        id="avatarInput" 
+                        class="input" 
+                        accept="image/*" 
+                        required
+                    />
+                </div>
+                <div class="file-info">
+                    Định dạng: JPG, PNG, GIF. Kích thước tối đa: 5MB
+                </div>
+                <div class="file-preview" id="avatarPreview" style="display:none;">
+                    <img id="avatarPreviewImg" style="width: 100px;" src="" alt="Preview">
+                    <div class="file-info" id="avatarPreviewInfo"></div>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+                <button type="button" class="btn btn-soft" id="cancelAvatarBtn">Hủy</button>
+                <button type="submit" class="btn btn-primary">Lưu ảnh</button>
             </div>
         </form>
     </div>
@@ -500,8 +660,117 @@
             });
         }
     })();
-</script>
 
+    // ===== Avatar upload modal =====
+    (function () {
+        const openAvatarBtn = document.getElementById('openAvatarBtn');
+        const avatarModal = document.getElementById('avatarModal');
+        const closeAvatarBtn = document.getElementById('closeAvatarBtn');
+        const cancelAvatarBtn = document.getElementById('cancelAvatarBtn');
+        const avatarForm = document.getElementById('avatarForm');
+        const avatarInput = document.getElementById('avatarInput');
+        const avatarPreview = document.getElementById('avatarPreview');
+        const avatarPreviewImg = document.getElementById('avatarPreviewImg');
+        const avatarPreviewInfo = document.getElementById('avatarPreviewInfo');
+        const avatarErrorBox = document.getElementById('avatarErrorBox');
+        const avatarErrorText = document.getElementById('avatarErrorText');
+
+        function showAvatarError(msg) {
+            avatarErrorText.textContent = msg;
+            avatarErrorBox.style.display = 'block';
+        }
+
+        function hideAvatarError() {
+            avatarErrorBox.style.display = 'none';
+            avatarErrorText.textContent = '';
+        }
+
+        function openAvatarModal() {
+            hideAvatarError();
+            avatarModal.classList.add('show');
+            avatarModal.setAttribute('aria-hidden', 'false');
+            requestAnimationFrame(() =>
+                requestAnimationFrame(() => avatarModal.classList.add('open'))
+            );
+        }
+
+        function closeAvatarModal() {
+            avatarModal.classList.remove('open');
+            avatarModal.setAttribute('aria-hidden', 'true');
+            setTimeout(() => {
+                avatarModal.classList.remove('show');
+                hideAvatarError();
+                avatarForm.reset();
+                avatarPreview.style.display = 'none';
+            }, 300);
+        }
+
+        if (openAvatarBtn) openAvatarBtn.addEventListener('click', openAvatarModal);
+        if (closeAvatarBtn) closeAvatarBtn.addEventListener('click', closeAvatarModal);
+        if (cancelAvatarBtn) cancelAvatarBtn.addEventListener('click', closeAvatarModal);
+        if (avatarModal)
+            avatarModal.addEventListener('click', (e) => {
+                if (e.target === avatarModal) closeAvatarModal();
+            });
+
+        // Preview image before upload
+        if (avatarInput) {
+            avatarInput.addEventListener('change', function(e) {
+                hideAvatarError();
+                const file = e.target.files[0];
+                if (file) {
+                    // Validate file type
+                    if (!file.type.startsWith('image/')) {
+                        showAvatarError('Chỉ chấp nhận file ảnh');
+                        avatarPreview.style.display = 'none';
+                        return;
+                    }
+
+                    // Validate file size (5MB)
+                    if (file.size > 5 * 1024 * 1024) {
+                        showAvatarError('Kích thước file không được vượt quá 5MB');
+                        avatarPreview.style.display = 'none';
+                        return;
+                    }
+
+                    // Show preview
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        avatarPreviewImg.src = e.target.result;
+                        avatarPreviewInfo.textContent = file.name + ' (' + (file.size / 1024).toFixed(2) + ' KB)';
+                        avatarPreview.style.display = 'block';
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    avatarPreview.style.display = 'none';
+                }
+            });
+        }
+
+        if (avatarForm) {
+            avatarForm.addEventListener('submit', function(e) {
+                hideAvatarError();
+                const file = avatarInput.files[0];
+                
+                if (!file) {
+                    e.preventDefault();
+                    showAvatarError('Vui lòng chọn file ảnh');
+                    return;
+                }
+
+                if (!file.type.startsWith('image/')) {
+                    e.preventDefault();
+                    showAvatarError('Chỉ chấp nhận file ảnh');
+                    return;
+                }
+
+                if (file.size > 5 * 1024 * 1024) {
+                    e.preventDefault();
+                    showAvatarError('Kích thước file không được vượt quá 5MB');
+                }
+            });
+        }
+    })();
 </script>
 
 </body>
