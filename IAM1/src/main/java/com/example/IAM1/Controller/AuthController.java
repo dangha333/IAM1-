@@ -1,7 +1,6 @@
 package com.example.IAM1.Controller;
 
 import com.example.IAM1.entity.User;
-import com.example.IAM1.respository.UserRepository;
 import com.example.IAM1.service.AuthService;
 import com.example.IAM1.service.TwoFactorService;
 import com.example.IAM1.service.EmailService;
@@ -9,20 +8,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.Map;
 import java.util.List;
-import java.util.Optional;
 
-@RestController
-@RequestMapping("/api/auth")
 public class AuthController {
 
     @Autowired
     private AuthService authService;
-
-    @Autowired
-    private UserRepository userRepository;
 
     @Autowired
     private TwoFactorService twoFactorService;
@@ -138,29 +132,6 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("message", "password reset"));
     }
 
-    @PutMapping("/change-password")
-    public ResponseEntity<?> changePassword(@RequestHeader(value = "Authorization", required = false) String authHeader,
-                                            @RequestBody Map<String, String> body) {
-        String oldPassword = body.get("oldPassword");
-        String newPassword = body.get("newPassword");
-        if (oldPassword == null || newPassword == null) return ResponseEntity.badRequest().body(Map.of("error", "oldPassword/newPassword required"));
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "missing token"));
-        String token = authHeader.substring(7);
-        if (!authService.validateAccessToken(token)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "invalid token"));
-        String email = authService.getEmailFromToken(token);
-        Optional<User> uOpt = userRepository.findByEmail(email);
-        if (uOpt.isEmpty()) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "user not found"));
-        boolean ok = authService.changePassword(uOpt.get(), oldPassword, newPassword);
-        if (!ok) return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", "old password incorrect or other error"));
-        authService.logActivity(email, "change_password");
-        
-        // Gửi email thông báo đổi mật khẩu
-        User user = uOpt.get();
-        emailService.sendPasswordChangeNotification(email, user.getName());
-        
-        return ResponseEntity.ok(Map.of("message", "password changed"));
-    }
-
     @PostMapping("/logout")
     public ResponseEntity<?> logout(@RequestBody Map<String, String> body) {
         String refresh = body.get("refreshToken");
@@ -172,11 +143,10 @@ public class AuthController {
     }
 
     @GetMapping("/activities")
-    public ResponseEntity<?> activities(@RequestHeader(value = "Authorization", required = false) String authHeader) {
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "missing token"));
-        String token = authHeader.substring(7);
-        if (!authService.validateAccessToken(token)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "invalid token"));
-        String email = authService.getEmailFromToken(token);
+    public ResponseEntity<?> activities() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getName() == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "missing/invalid token"));
+        String email = auth.getName();
         List<String> acts = authService.getUserActivities(email);
         return ResponseEntity.ok(Map.of("email", email, "activities", acts));
     }

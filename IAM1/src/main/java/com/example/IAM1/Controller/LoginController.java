@@ -3,13 +3,17 @@ package com.example.IAM1.Controller;
 import com.example.IAM1.entity.User;
 import com.example.IAM1.service.AuthService;
 import com.example.IAM1.service.TwoFactorService;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
 
 @Controller
 public class LoginController {
@@ -22,12 +26,9 @@ public class LoginController {
     }
 
     @GetMapping("/login")
-    public String showLoginForm(HttpSession session, Model model) {
-        Object logoutSuccess = session.getAttribute("logoutSuccess");
-        if (logoutSuccess != null) {
-            model.addAttribute("logoutSuccess", true);
-            session.removeAttribute("logoutSuccess");
-        }
+    public String showLoginForm(Model model) {
+        // Flash attribute từ redirect sẽ tự động được thêm vào model
+        // Không cần đọc từ session nữa
         return "login";
     }
 
@@ -79,6 +80,7 @@ public class LoginController {
     public String verifyOTP(
             @RequestParam String otpCode,
             HttpSession session,
+            HttpServletResponse response,
             RedirectAttributes redirectAttributes
     ) {
         String pendingEmail = (String) session.getAttribute("pendingLoginEmail");
@@ -115,6 +117,14 @@ public class LoginController {
         session.setAttribute("loggedInUser", pendingUser);
         session.setAttribute("accessToken", accessToken);
         session.setAttribute("refreshToken", refreshToken);
+        
+        
+        Cookie authCookie = new Cookie("AUTH_TOKEN", accessToken);
+        authCookie.setHttpOnly(true);
+        authCookie.setSecure(false); 
+        authCookie.setPath("/");
+        authCookie.setMaxAge(15 * 60); 
+        response.addCookie(authCookie);
         
         redirectAttributes.addFlashAttribute("loginSuccess", true);
         return "redirect:/profile";

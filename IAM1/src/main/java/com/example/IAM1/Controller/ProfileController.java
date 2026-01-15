@@ -4,13 +4,15 @@ import com.example.IAM1.entity.User;
 import com.example.IAM1.respository.UserRepository;
 import com.example.IAM1.service.AuthService;
 import com.example.IAM1.service.EmailService;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -23,6 +25,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Controller
@@ -37,15 +41,28 @@ public class ProfileController {
     @Autowired
     private EmailService emailService;
 
+    private User resolveUserFromSessionOrToken(HttpSession session) {
+        Object userObj = session.getAttribute("loggedInUser");
+        if (userObj instanceof User) return (User) userObj;
+
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getName() != null && !"anonymousUser".equals(auth.getName())) {
+            Optional<User> uOpt = userRepository.findByEmail(auth.getName());
+            if (uOpt.isPresent()) {
+                User u = uOpt.get();
+                session.setAttribute("loggedInUser", u);
+                return u;
+            }
+        }
+        return null;
+    }
+
     @GetMapping("/profile")
     public String showProfile(HttpSession session, Model model) {
-        Object userObj = session.getAttribute("loggedInUser");
-
-        if (userObj == null) {
+        User user = resolveUserFromSessionOrToken(session);
+        if (user == null) {
             return "redirect:/login";
         }
-
-        User user = (User) userObj;
 
         model.addAttribute("name", user.getName());
         model.addAttribute("email", user.getEmail());
@@ -54,49 +71,72 @@ public class ProfileController {
         model.addAttribute("birthdate", user.getBirthdate());
         model.addAttribute("avatar", user.getAvatar());
 
-        // add recent activities to the model
         List<String> activities = authService.getUserActivities(user.getEmail());
         model.addAttribute("activities", activities);
 
         Object loginSuccess = session.getAttribute("loginSuccess");
-
         if (loginSuccess != null) {
             model.addAttribute("loginSuccess", true);
             session.removeAttribute("loginSuccess");
         }
 
-        return "profile";   
+        return "profile";
     }
 
-    @RequestMapping("/logout")
-    @PostMapping
-    public String logout(HttpSession session, RedirectAttributes redirectAttributes) {
-        Object userObj = session.getAttribute("loggedInUser");
-        if (userObj instanceof User) {
-            // record logout before invalidating session
-            authService.logActivity(((User) userObj).getEmail(), "Đăng xuất");
+    @PostMapping("/logout")
+    public String logoutPost(HttpSession session, HttpServletResponse response, RedirectAttributes redirectAttributes) {
+        return performLogout(session, response, redirectAttributes);
+    }
+
+    @GetMapping("/logout")
+    public String logoutGet(HttpSession session, HttpServletResponse response, RedirectAttributes redirectAttributes) {
+        return performLogout(session, response, redirectAttributes);
+    }
+
+    private String performLogout(HttpSession session, HttpServletResponse response, RedirectAttributes redirectAttributes) {
+        User user = resolveUserFromSessionOrToken(session);
+        String userEmail = null;
+        if (user instanceof User) {
+            userEmail = user.getEmail();
+            authService.logActivity(userEmail, "Đăng xuất");
         }
+
+        Object refreshTokenObj = session.getAttribute("refreshToken");
+        if (refreshTokenObj instanceof String) {
+            authService.revokeRefreshToken((String) refreshTokenObj);
+        }
+       
+        Cookie authCookie = new Cookie("AUTH_TOKEN", null);
+        authCookie.setHttpOnly(true);
+        authCookie.setSecure(false);
+        authCookie.setPath("/");
+        authCookie.setMaxAge(0); 
+        response.addCookie(authCookie);
+        
+      
+        SecurityContextHolder.clearContext();
+        
+        try {
+            session.invalidate();
+        } catch (IllegalStateException e) {
+        }
+        
         redirectAttributes.addFlashAttribute("logoutSuccess", true);
-        session.invalidate();
         return "redirect:/login";
     }
 
     @GetMapping("/edit-profile")
     public String showEditProfile(HttpSession session, Model model) {
-        Object userObj = session.getAttribute("loggedInUser");
-
-        if (userObj == null) {
+        User user = resolveUserFromSessionOrToken(session);
+        if (user == null) {
             return "redirect:/login";
         }
-
-        User user = (User) userObj;
         model.addAttribute("user", user);
-
         return "edit-profile";
     }
 
     @PostMapping("/update-profile")
-    public String updateProfile(HttpSession session, 
+    public String updateProfile(HttpSession session,
                                @RequestParam(required = false) String name,
                                @RequestParam(required = false) String email,
                                @RequestParam(required = false) String phone,
@@ -104,15 +144,12 @@ public class ProfileController {
                                @RequestParam(required = false) String birthdate,
                                Model model,
                                RedirectAttributes redirectAttributes) {
-        Object userObj = session.getAttribute("loggedInUser");
-
-        if (userObj == null) {
+        User user = resolveUserFromSessionOrToken(session);
+        if (user == null) {
             return "redirect:/login";
         }
 
-        User user = (User) userObj;
 
-        // Validation
         if (name == null || name.trim().isEmpty()) {
             model.addAttribute("error", "Tên không được để trống");
             model.addAttribute("user", user);
@@ -157,7 +194,6 @@ public class ProfileController {
             return "edit-profile";
         }
 
-        // Update user
         user.setName(name.trim());
         user.setEmail(email.trim());
         user.setPhone(phone.trim());
@@ -166,7 +202,6 @@ public class ProfileController {
         userRepository.save(user);
         authService.logActivity(user.getEmail(), "UPDATE_PROFILE");
 
-        // Gửi email thông báo cập nhật thông tin
         emailService.sendProfileUpdateNotification(user.getEmail(), user.getName());
 
         session.setAttribute("loggedInUser", user);
@@ -179,13 +214,12 @@ public class ProfileController {
     public String uploadAvatar(HttpSession session,
                                @RequestParam("avatar") MultipartFile file,
                                RedirectAttributes redirectAttributes) {
-        Object userObj = session.getAttribute("loggedInUser");
-        if (userObj == null) {
-            System.err.println("[ProfileController] uploadAvatar: No user in session - redirecting to login");
+        User user = resolveUserFromSessionOrToken(session);
+        if (user == null) {
+            System.err.println("[ProfileController] uploadAvatar: No user in session/token - redirecting to login");
             return "redirect:/login";
         }
 
-        User user = (User) userObj;
         System.out.println("[ProfileController] uploadAvatar: User " + user.getEmail() + " uploading avatar");
 
         // Validate file
@@ -320,8 +354,8 @@ public class ProfileController {
 
     @GetMapping("/change-password")
     public String showChangePassword(HttpSession session, Model model) {
-        Object userObj = session.getAttribute("loggedInUser");
-        if (userObj == null) {
+        User user = resolveUserFromSessionOrToken(session);
+        if (user == null) {
             return "redirect:/login";
         }
         return "change-password";
@@ -334,12 +368,10 @@ public class ProfileController {
                                  @RequestParam(required = false) String confirmPassword,
                                  Model model,
                                  RedirectAttributes redirectAttributes) {
-        Object userObj = session.getAttribute("loggedInUser");
-        if (userObj == null) {
+        User user = resolveUserFromSessionOrToken(session);
+        if (user == null) {
             return "redirect:/login";
         }
-
-        User user = (User) userObj;
 
         // Basic validation
         if (oldPassword == null || oldPassword.trim().isEmpty()) {
